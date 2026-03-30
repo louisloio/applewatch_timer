@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="RunTimer">
+<title>RunTimer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface2: #2c2c2e;
+    --run-color: #30d158;
+    --walk-color: #0a84ff;
+    --danger-color: #ff453a;
+    --text: #ffffff;
+    --text-secondary: #8e8e93;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'Helvetica Neue', sans-serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+  }
+
+  .watch-frame {
+    width: min(200px, 95vw);
+    height: min(240px, 95vh);
+    background: var(--bg);
+    border-radius: 54px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 18px 14px 14px;
+    animation: fadeIn 0.2s ease;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.97); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  /* ── HOME ── */
+  .home-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .btn-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+  }
+
+  .interval-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    border: none;
+    border-radius: 13px;
+    padding: 10px 13px;
+    width: 100%;
+    cursor: pointer;
+    transition: opacity 0.12s;
+  }
+  .interval-btn:active { opacity: 0.55; }
+
+  .btn-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-run  { background: var(--run-color); }
+  .dot-walk { background: var(--walk-color); }
+
+  .btn-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .btn-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .btn-dur {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chev {
+    opacity: 0.3;
+  }
+
+  /* Progress pips */
+  .progress-area {
+    width: 100%;
+    margin-top: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .pips {
+    display: flex;
+    gap: 3px;
+  }
+
+  .pip {
+    width: 13px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface2);
+    transition: background 0.3s;
+  }
+  .pip.done { background: var(--run-color); }
+
+  .prog-text {
+    font-size: 10px;
+    color: var(--text-secondary);
+  }
+
+  .prog-count {
+    color: var(--run-color);
+    font-weight: 600;
+  }
+
+  .reset-btn {
+    background: none;
+    border: none;
+    color: var(--danger-color);
+    font-size: 10px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    padding: 3px 6px;
+    opacity: 0.8;
+  }
+  .reset-btn:active { opacity: 0.3; }
+
+  /* ── TIMER ── */
+  .t-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 9px;
+  }
+  .t-label.run  { color: var(--run-color); }
+  .t-label.walk { color: var(--walk-color); }
+
+  .ring-wrap {
+    position: relative;
+    width: 116px;
+    height: 116px;
+    margin-bottom: 11px;
+  }
+
+  .ring-wrap svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+
+  .r-bg {
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 7;
+  }
+
+  .r-fg {
+    fill: none;
+    stroke-width: 7;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.95s linear, stroke 0.35s;
+  }
+
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .t-digits {
+    font-size: 38px;
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .t-digits.run  { color: var(--run-color); }
+  .t-digits.walk { color: var(--walk-color); }
+
+  @keyframes urgentPulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.5; }
+  }
+  .t-digits.urgent { animation: urgentPulse 0.55s ease-in-out infinite; }
+
+  .t-rep {
+    font-size: 10px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ctrl-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .c-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.12s;
+  }
+  .c-btn:active { opacity: 0.45; }
+
+  .c-pause { background: var(--surface2); color: var(--text); }
+  .c-stop  { background: var(--danger-color); color: #fff; }
+
+  @keyframes blinkArc {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.3; }
+  }
+  .ring-wrap.paused .r-fg { animation: blinkArc 1.3s ease-in-out infinite; }
+
+  /* ── DONE ── */
+  .done-icon  { font-size: 34px; margin-bottom: 6px; animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+  .done-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 1px; }
+  .done-sub   { font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; }
+
+  @keyframes popIn {
+    from { transform: scale(0); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .done-stats {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+
+  .done-stat {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 7px 12px;
+    text-align: center;
+    min-width: 54px;
+  }
+
+  .d-val {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    display: block;
+  }
+  .d-val.run  { color: var(--run-color); }
+  .d-val.walk { color: var(--walk-color); }
+
+  .d-lbl {
+    font-size: 9px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 500;
+    display: block;
+    margin-top: 2px;
+  }
+
+  .done-cta {
+    background: var(--run-color);
+    color: #000;
+    border: none;
+    border-radius: 20px;
+    padding: 9px 22px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    letter-spacing: -0.01em;
+    transition: opacity 0.12s;
+  }
+  .done-cta:active { opacity: 0.55; }
+</style>
+</head>
+<body>
+<div class="watch-frame">
+
+  <!-- HOME -->
+  <div id="home-screen" class="screen active">
+    <div class="home-label">Intervals</div>
+
+    <div class="btn-list">
+      <button class="interval-btn" onclick="startTimer('run')">
+        <div class="btn-left">
+          <div class="dot dot-run"></div>
+          <span class="btn-name">Run</span>
+        </div>
+        <div class="btn-right">
+          <span class="btn-dur">1:00</span>
+          <svg class="chev" width="6" height="10" viewBox="0 0 6 10" fill="none">
+            <path d="M1 1l4 4-4 4" stroke="#8e8e93" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </button>
+
+      <button class="interval-btn" onclick="startTimer('walk')">
+        <div class="btn-left">
+          <div class="dot dot-walk"></div>
+          <span class="btn-name">Walk</span>
+        </div>
+        <div class="btn-right">
+          <span class="btn-dur">2:00</span>
+          <svg class="chev" width="6" height="10" viewBox="0 0 6 10" fill="none">
+            <path d="M1 1l4 4-4 4" stroke="#8e8e93" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </button>
+    </div>
+
+    <div class="progress-area">
+      <div class="pips" id="pip-row"></div>
+      <div class="prog-text">
+        <span class="prog-count" id="run-count-label">0</span>/10 runs
+      </div>
+      <button class="reset-btn" onclick="resetAll()">Reset session</button>
+    </div>
+  </div>
+
+  <!-- TIMER -->
+  <div id="timer-screen" class="screen">
+    <div class="t-label run" id="t-label">Run</div>
+
+    <div class="ring-wrap" id="ring-wrap">
+      <svg width="116" height="116" viewBox="0 0 116 116">
+        <circle class="r-bg" cx="58" cy="58" r="51"/>
+        <circle class="r-fg" id="r-fg"
+          cx="58" cy="58" r="51"
+          stroke-dasharray="320.44"
+          stroke-dashoffset="0"
+          stroke="var(--run-color)"/>
+      </svg>
+      <div class="ring-center">
+        <span class="t-digits run" id="t-digits">1:00</span>
+        <span class="t-rep" id="t-rep">Run 1 of 10</span>
+      </div>
+    </div>
+
+    <div class="ctrl-row">
+      <button class="c-btn c-pause" id="pause-btn" onclick="togglePause()">⏸</button>
+      <button class="c-btn c-stop"  onclick="stopTimer()">✕</button>
+    </div>
+  </div>
+
+  <!-- DONE -->
+  <div id="done-screen" class="screen">
+    <div class="done-icon">🏅</div>
+    <div class="done-title">Complete!</div>
+    <div class="done-sub">Great session</div>
+    <div class="done-stats">
+      <div class="done-stat">
+        <span class="d-val run" id="done-runs">10</span>
+        <span class="d-lbl">Runs</span>
+      </div>
+      <div class="done-stat">
+        <span class="d-val walk" id="done-walks">9</span>
+        <span class="d-lbl">Walks</span>
+      </div>
+    </div>
+    <button class="done-cta" onclick="resetAll()">New Session</button>
+  </div>
+
+</div>
+
+<script>
+  const CIRC = 2 * Math.PI * 51; // 320.44
+  const MAX_RUNS = 10;
+
+  let state = {
+    runCount: 0, walkCount: 0,
+    currentType: null,
+    totalSecs: 0, remainingSecs: 0,
+    paused: false, interval: null
+  };
+
+  function buildPips() {
+    const row = document.getElementById('pip-row');
+    row.innerHTML = '';
+    for (let i = 0; i < MAX_RUNS; i++) {
+      const p = document.createElement('div');
+      p.className = 'pip' + (i < state.runCount ? ' done' : '');
+      row.appendChild(p);
+    }
+    document.getElementById('run-count-label').textContent = state.runCount;
+  }
+
+  buildPips();
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function vib(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+  function startTimer(type) {
+    if (type === 'run' && state.runCount >= MAX_RUNS) return;
+    state.currentType = type;
+    state.totalSecs = type === 'run' ? 60 : 120;
+    state.remainingSecs = state.totalSecs;
+    state.paused = false;
+    document.getElementById('pause-btn').textContent = '⏸';
+    document.getElementById('ring-wrap').classList.remove('paused');
+    updateTimerUI();
+    showScreen('timer-screen');
+    vib([50, 25, 50]);
+    clearInterval(state.interval);
+    state.interval = setInterval(tick, 1000);
+  }
+
+  function tick() {
+    if (state.paused) return;
+    state.remainingSecs--;
+    if (state.remainingSecs <= 0) {
+      clearInterval(state.interval);
+      finishTimer();
+    } else {
+      updateTimerUI();
+      if (state.remainingSecs <= 5) vib(35);
+    }
+  }
+
+  function updateTimerUI() {
+    const isRun = state.currentType === 'run';
+    const cls = isRun ? 'run' : 'walk';
+    const color = isRun ? 'var(--run-color)' : 'var(--walk-color)';
+
+    const lbl = document.getElementById('t-label');
+    lbl.textContent = isRun ? 'Run' : 'Walk';
+    lbl.className = 't-label ' + cls;
+
+    const digits = document.getElementById('t-digits');
+    const m = Math.floor(state.remainingSecs / 60);
+    const s = state.remainingSecs % 60;
+    digits.textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    digits.className = 't-digits ' + cls + (state.remainingSecs <= 5 ? ' urgent' : '');
+
+    document.getElementById('t-rep').textContent = isRun
+      ? `Run ${state.runCount + 1} of ${MAX_RUNS}`
+      : `Walk ${state.walkCount + 1}`;
+
+    const arc = document.getElementById('r-fg');
+    arc.style.strokeDashoffset = CIRC * (1 - state.remainingSecs / state.totalSecs);
+    arc.style.stroke = color;
+  }
+
+  function finishTimer() {
+    vib([70, 40, 70, 40, 150]);
+    if (state.currentType === 'run') state.runCount++;
+    else state.walkCount++;
+    buildPips();
+    if (state.runCount >= MAX_RUNS) {
+      document.getElementById('done-runs').textContent = state.runCount;
+      document.getElementById('done-walks').textContent = state.walkCount;
+      showScreen('done-screen');
+    } else {
+      showScreen('home-screen');
+    }
+  }
+
+  function togglePause() {
+    state.paused = !state.paused;
+    document.getElementById('pause-btn').textContent = state.paused ? '▶' : '⏸';
+    document.getElementById('ring-wrap').classList.toggle('paused', state.paused);
+    vib(25);
+  }
+
+  function stopTimer() {
+    clearInterval(state.interval);
+    vib(40);
+    showScreen('home-screen');
+  }
+
+  function resetAll() {
+    clearInterval(state.interval);
+    state = { runCount:0, walkCount:0, currentType:null, totalSecs:0, remainingSecs:0, paused:false, interval:null };
+    buildPips();
+    showScreen('home-screen');
+    vib(15);
+  }
+</script>
+</body>
+</html>
